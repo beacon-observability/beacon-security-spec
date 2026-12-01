@@ -14,19 +14,25 @@ export function eventTimeUnixNano(observedAt) {
   return nanos.toString();
 }
 
-export function logRecord(event) {
+export function logRecord(event, languageVersion) {
   const parsed = parseEvent(JSON.stringify(event));
   const { observed_at, occurrence_id, ...payload } = parsed;
   const body = JSON.stringify(payload);
+  const attributes = {
+    event_id: parsed.event_name === 'beacon.security.sbom.inventory'
+      ? inventoryEventId(parsed) : occurrence_id,
+    source: parsed.source,
+    'event.name': parsed.event_name,
+  };
+  if (languageVersion !== undefined) {
+    assert(typeof languageVersion === 'string' && /\S/.test(languageVersion),
+      'language_version must be a non-blank string');
+    attributes.language_version = languageVersion;
+  }
   return {
     time_unix_nano: eventTimeUnixNano(observed_at),
     body,
-    attributes: {
-      event_id: parsed.event_name === 'beacon.security.sbom.inventory'
-        ? inventoryEventId(parsed) : occurrence_id,
-      source: parsed.source,
-      'event.name': parsed.event_name,
-    },
+    attributes,
   };
 }
 
