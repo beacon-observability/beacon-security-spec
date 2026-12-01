@@ -70,6 +70,16 @@ These are LogRecord attributes, not Resource attributes and not an `attributes`
 member inserted in Body. Existing native event name and `event.name` remain
 unchanged. The fifteen SIEM fields are not required producer attributes.
 
+Producers SHOULD report `language_version` as a LogRecord string attribute on
+findings and dependency inventory records when the application's language version
+is known. The string MUST contain at least one non-whitespace character. Java
+producers report the Java specification major version, such as `"8"` for Java 8
+and `"21"` for Java 21. Other producers document how they obtain and format the
+language version in their implementation repositories. All parts of one inventory
+use the same value when present. Diagnostic records that preserve LogRecord
+attributes also retain `language_version` when present. Receivers MUST accept
+otherwise valid records that omit it.
+
 For findings, `event_id` and logical `occurrence_id` mean the same occurrence.
 Transmit that value only as `attributes.event_id`; do not generate a second ID.
 A new occurrence in another request has a new value; retransmission retains the

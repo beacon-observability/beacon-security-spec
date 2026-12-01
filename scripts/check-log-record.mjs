@@ -14,6 +14,7 @@ assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
 assert.deepEqual(schema.required, ['time_unix_nano', 'body', 'attributes']);
 assert.deepEqual(schema.properties.attributes.required, ['event_id', 'source']);
 const lineBreak = new RegExp(schema.properties.body.not.pattern);
+const languageVersionSchema = schema.properties.attributes.properties.language_version;
 
 // Decode Body once; read moved metadata natively and retain all other v2 paths.
 function receive(record, expected) {
@@ -28,6 +29,7 @@ function receive(record, expected) {
   assert(!('event_id' in body));
   assert(!('observed_at' in body));
   assert(!('occurrence_id' in body));
+  assert(!('language_version' in body));
   const { observed_at, occurrence_id, ...retained } = expected;
   assert.deepEqual(body, retained);
   assert.equal(record.body, JSON.stringify(retained));
@@ -39,6 +41,10 @@ function receive(record, expected) {
   assert.equal(record.attributes['event.name'], body.event_name);
   assert.equal(record.attributes.event_id,
     body.event_name === 'beacon.security.finding' ? expected.occurrence_id : inventoryEventId(expected));
+  if (Object.hasOwn(record.attributes, 'language_version')) {
+    assert.equal(typeof record.attributes.language_version, languageVersionSchema.type);
+    assert.match(record.attributes.language_version, new RegExp(languageVersionSchema.pattern));
+  }
   if (body.event_name === 'beacon.security.finding') {
     assert.equal(body.attack_evidence.status, expected.attack_evidence.status);
     assert.equal(body.span_id, expected.span_id);
@@ -47,11 +53,16 @@ function receive(record, expected) {
   }
 }
 
+const exampleLanguageVersions = new Map([['finding', '21'], ['sbom-inventory', '21']]);
 for (const vector of vectors) {
   const event = json(vector.input);
-  const record = logRecord(event);
+  const record = logRecord(event, exampleLanguageVersions.get(vector.name));
   assert.deepEqual(record, json(`examples/log-records/${vector.name}.json`), vector.name);
   receive(record, event);
+  const { language_version, ...attributes } = record.attributes;
+  const legacy = logRecord(event);
+  assert.deepEqual({ ...record, attributes }, legacy);
+  receive(legacy, event);
 }
 const finding = json('examples/finding-v2.json');
 const special = { ...finding, stack: ['订单\\目录"query"\n下一行\r末尾', '\u2028'] };
@@ -73,6 +84,10 @@ for (const invalid of [null, [], { ...finding, schema_version: 1 }]) {
 }
 // An envelope, double-encoded JSON, concatenated records, and pretty-printing fail acceptance.
 const valid = logRecord(finding);
+for (const invalid of ['', ' \t', 21, null]) {
+  assert.throws(() => logRecord(finding, invalid), /language_version/);
+  assert.throws(() => receive({ ...valid, attributes: { ...valid.attributes, language_version: invalid } }, finding));
+}
 for (const body of [JSON.stringify({ message: valid.body }), JSON.stringify(valid.body),
   valid.body + '\n' + valid.body, JSON.stringify(finding, null, 2), valid.body + '\n']) {
   assert.throws(() => receive({ ...valid, body }, finding));
