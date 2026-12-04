@@ -1,9 +1,6 @@
 # Beacon Security Specification
 
-This repository is the authoritative, language-neutral contract for Beacon Security telemetry.
-It defines names, event shapes, identity, finding fingerprints, configuration semantics, runtime
-SBOM exchange, examples, and conformance vectors. Runtime implementations stay in their language
-repositories and pin an exact commit from this repository.
+> The active [Beacon Security specification](https://github.com/beacon-observability/beacon-spec/blob/main/SECURITY-SPEC.md) now lives in [beacon-spec](https://github.com/beacon-observability/beacon-spec). Submit specification changes there. This repository preserves historical revisions and schema URLs for existing consumers.
 
 ## Status
 
@@ -56,7 +53,7 @@ node scripts/check.mjs
 
 An implementation must:
 
-1. pin an immutable commit from this repository;
+1. pin an immutable commit from [beacon-spec](https://github.com/beacon-observability/beacon-spec);
 2. expose its implemented schema and fingerprint versions in build or artifact provenance;
 3. pass the conformance vectors it claims;
 4. document language-specific coverage, configuration bindings, performance evidence, and known
