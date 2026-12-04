@@ -14,7 +14,7 @@ the v1 schema or infer producer support from the existence of this specification
 | Event | Source | Trigger |
 | --- | --- | --- |
 | `beacon.security.finding` | `beacon_security` | A rule-matching source-to-sink observation, deduplicated by finding within one request. |
-| `beacon.security.sbom.inventory` | `beacon_security_sbom` | Initial asynchronous dependency collection, then every configured interval, even if unchanged. |
+| `beacon.security.sbom.inventory` | `beacon_security_sbom` | First valid dependency collection, a changed dependency list, or a resend of an unchanged list when due. |
 
 V2 does not export independent health, summary, diagnostic, loss, truncated-record replacement,
 SBOM failure, or history events. Security does not add a diagnostic replay backlog; ordinary bounded
@@ -110,8 +110,9 @@ there is no v2 summary or cumulative count to reconstruct lost delivery.
 
 ## Dependency inventory
 
-Each successful collection publishes dependencies plus event, schema, runtime-instance, and timing
-fields. Dependencies are observed loaded libraries, not a complete build or reachability graph.
+Each published inventory contains dependencies and event, schema, runtime-instance, and timing
+fields. Its scope is the libraries observed loading in the runtime. A build inventory or an
+execution reachability analysis requires separate evidence.
 Entries contain `name`, `version`, and an optional real artifact `hash`; do not invent unknown
 versions or label synthetic metadata digests as artifact hashes.
 
@@ -125,25 +126,50 @@ Java obtains process start time and uptime from RuntimeMXBean. Other implementat
 their equivalent runtime source. Do not calculate Java uptime by subtracting wall-clock timestamps.
 Historical records retain collection-time uptime; they are not live counters or liveness signals.
 
-The collection delay defaults to 300 seconds and supports the implementation binding of
-`beacon.security.sbom.refresh.seconds` / `BEACON_SECURITY_SBOM_REFRESH_SECONDS`. Positive integers
-are accepted; invalid or zero values fall back to the default. Collection runs serially, with the
-delay measured after a collection finishes. Caching may avoid reparsing unchanged artifacts but
-must not suppress periodic publication. Timing metadata does not introduce another timer.
+### Collection and publication
 
-Successful collection replaces the previous dependency list. A valid empty list can clear it.
-Failed collection or scan/capacity errors that prevent a valid list emit no inventory, so consumers
-preserve their last successful list. V2 removes collection status/error fields, SBOM IDs, revisions, release IDs, and history.
+Collection runs serially, with the delay measured after a collection finishes. The collection
+delay defaults to 300 seconds. Caching may avoid reparsing unchanged artifacts. At each successful
+collection, the producer MUST publish a complete snapshot if:
+
+- this is the first valid collection for the runtime instance;
+- the dependency entries differ from the last snapshot accepted by the local export path;
+- the unchanged snapshot resend interval has elapsed; or
+- local admission of any part of the preceding attempted snapshot failed.
+
+Compare all emitted dependency entries before splitting the snapshot. Include the
+fields of each entry, including any supported `hash`. The order of entries and the snapshot's
+timestamps, uptime, and multipart metadata do not affect equality. Serialize the entries in a
+deterministic order. Skip an unchanged list below the resend interval unless another publication
+condition applies.
+
+The resend interval defaults to 1,800 seconds. Measure elapsed time on a monotonic clock from
+the collection that produced the most recent snapshot whose parts were all accepted by the
+local export path. Evaluate the interval on successful collections. The first successful
+collection at or after the interval is due to publish. A separate resend timer is unnecessary.
+See [configuration and rollout](configuration.md#dependency-inventory-scheduling) and the
+[publication conformance vectors](../test-vectors/sbom-publication-v2.json).
+
+A valid empty list is a complete empty snapshot and clears the previous list on receipt.
+Failed collection or scan/capacity errors that prevent a valid list emit no inventory and leave
+the publication baseline intact. Consumers preserve their last complete list. V2 removes collection
+status/error fields, SBOM IDs, revisions, release IDs, and history.
 
 Only oversized lists contain zero-based `part_index` and `part_count >= 2`. Parts share
 `instance_id`, logical `observed_at`, `started_at`, and `uptime_ms`. On the wire,
 parts share native `time_unix_nano` instead of Body `observed_at`. Consumers assemble every part of the
 same instance and native collection time before atomically replacing the previous list. Missing parts
 must not clear or partly replace it; late older rounds must not overwrite a newer completed round.
-The next collection republishes current dependencies without accumulating missing historical parts.
+A known local admission failure makes the next successful collection due to publish the current
+list. Each attempt carries the new collection time and every part of that snapshot. Local queue
+admission does not confirm backend receipt. Routine resend gives receivers another opportunity to
+obtain a full snapshot after transport loss. Producers do not accumulate historical parts for
+replay. Consumers that use collection time to assess freshness should account for the configured
+resend interval and normal collection delay. An absence of records does not establish runtime
+health or a change in dependencies.
 
-Optional local CycloneDX output remains diagnostic; it does not add online event families or a
-durable history/replay mechanism. Existing v1 consumers must migrate explicitly before consuming v2.
+See [local CycloneDX](runtime-sbom.md#local-cyclonedx) for the optional local output modes.
+Existing v1 consumers must migrate explicitly before consuming v2.
 
 ## Log export binding
 

@@ -41,7 +41,7 @@ implementation passes every conformance vector, or that a backend accepts its da
 - [V1 event contract](spec/events.md)
 - [Identity and fingerprint](spec/identity-and-fingerprint.md)
 - [Configuration](spec/configuration.md)
-- [V1 runtime SBOM](spec/runtime-sbom.md)
+- [Local CycloneDX and historical v1 runtime SBOM](spec/runtime-sbom.md)
 - [V1 JSON Schema](schemas/beacon-security-event-v1.schema.json)
 - [Examples](examples/)
 - [Conformance vectors](test-vectors/)

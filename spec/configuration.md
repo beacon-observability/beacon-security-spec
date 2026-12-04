@@ -30,3 +30,28 @@ settings.
 The former `security.*` properties and `SECURITY_*` environment variables are not aliases in this
 contract. Implementations not publicly released before this baseline should fail closed or ignore
 unknown legacy keys according to their normal configuration behavior.
+
+## Dependency inventory scheduling
+
+| Setting | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| Collection delay | Positive integer seconds | `300` | Delay after a completed collection before starting the next one. |
+| Unchanged snapshot resend interval | Positive integer seconds | `1800` | Minimum elapsed time before resending the same inventory on a successful collection. |
+
+An invalid or zero interval falls back to its default. Existing collection-delay bindings,
+including `beacon.security.sbom.refresh.seconds` / `BEACON_SECURITY_SBOM_REFRESH_SECONDS` where
+supported, remain valid. Language repositories document the resend binding for their runtime.
+Java documents its setting under `otel.instrumentation.beacon-security.sbom` using the
+OpenTelemetry Java agent configuration API.
+
+Setting the resend interval equal to the collection delay preserves publication on every
+successful collection. Producers pinned to a previous specification may still follow that
+cadence by default. Receivers must accept both cadences during rollout and should review
+freshness thresholds before adopting the new default.
+
+## Local CycloneDX output mode
+
+Local output remains opt-in through the existing local-output setting. Producers that expose
+the [local output modes](runtime-sbom.md#local-cyclonedx) default to `full`. Language repositories
+document how to select `package` for smaller files. This setting applies only to local
+`application.cdx.json` output.
