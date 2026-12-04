@@ -1,7 +1,7 @@
 # Runtime SBOM Contract
 
-Beacon Security distinguishes the standard local CycloneDX document from the bounded OTLP snapshot
-event.
+This document defines local CycloneDX output and retains the v1 OTLP snapshot contract.
+The [v2 dependency inventory](events-v2.md#dependency-inventory) has its own publication rules.
 
 ## Local CycloneDX
 
@@ -16,6 +16,22 @@ the property `{ "name": "source", "value": "beacon_security" }`. Component refer
 Runtime observation does not prove execution reachability, vulnerability, complete dependency
 inventory, or build provenance. Completeness and reasons must be explicit. Imported build SBOM
 metadata must not be presented as runtime-loaded evidence unless it was independently observed.
+
+V2 producers that implement local output modes use the same collected snapshot and the same
+CycloneDX version for both modes. Both write compact JSON to `application.cdx.json`.
+
+| Mode | Output |
+| --- | --- |
+| `full` (default) | Retains existing component location evidence and diagnostic properties. |
+| `package` | Omits per-component occurrence paths and may omit redundant diagnostic properties. |
+
+Both modes MUST preserve the component set and dependency edges, including stable `bom-ref`
+values and valid references. Preserve component name, type, available group and version, PURL,
+real artifact hashes, and license information. Retain the metadata needed to identify the
+application, observation and provenance semantics, and known completeness gaps. If removal of
+occurrence paths leaves an empty `evidence` object, omit it. Distinct artifacts can share a PURL
+and must remain distinguishable by their component references. Local output mode does not
+affect collection scope or OTLP inventory publication.
 
 ## OTLP runtime snapshot
 

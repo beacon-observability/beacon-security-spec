@@ -1,0 +1,78 @@
+{
+  "entries": {
+    "library_a": {
+      "name": "example:library-a",
+      "version": "1.0.0",
+      "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "library_a_rebuilt": {
+      "name": "example:library-a",
+      "version": "1.0.0",
+      "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "library_b": {
+      "name": "example:library-b",
+      "version": "2.0.0"
+    }
+  },
+  "vectors": [
+    {
+      "name": "resend only when due and ignore dependency order",
+      "collections": [
+        {"elapsed_seconds": 0, "dependencies": ["library_a", "library_b"], "publish": true},
+        {"elapsed_seconds": 300, "dependencies": ["library_b", "library_a"], "publish": false},
+        {"elapsed_seconds": 1500, "dependencies": ["library_a", "library_b"], "publish": false},
+        {"elapsed_seconds": 1800, "dependencies": ["library_b", "library_a"], "publish": true},
+        {"elapsed_seconds": 2100, "dependencies": ["library_a", "library_b"], "publish": false}
+      ]
+    },
+    {
+      "name": "publish additions artifact changes removals and a valid empty list",
+      "collections": [
+        {"elapsed_seconds": 0, "dependencies": ["library_a"], "publish": true},
+        {"elapsed_seconds": 300, "dependencies": ["library_a", "library_b"], "publish": true},
+        {"elapsed_seconds": 600, "dependencies": ["library_a_rebuilt", "library_b"], "publish": true},
+        {"elapsed_seconds": 900, "dependencies": ["library_b"], "publish": true},
+        {"elapsed_seconds": 1200, "dependencies": [], "publish": true},
+        {"elapsed_seconds": 1500, "dependencies": [], "publish": false}
+      ]
+    },
+    {
+      "name": "failed collection at the resend deadline keeps the last accepted baseline",
+      "collections": [
+        {"elapsed_seconds": 0, "dependencies": null, "publish": false},
+        {"elapsed_seconds": 300, "dependencies": ["library_a"], "publish": true},
+        {"elapsed_seconds": 2100, "dependencies": null, "publish": false},
+        {"elapsed_seconds": 2400, "dependencies": ["library_a"], "publish": true}
+      ]
+    },
+    {
+      "name": "partial local admission retries the current complete snapshot",
+      "collections": [
+        {"elapsed_seconds": 0, "dependencies": ["library_a"], "publish": true},
+        {"elapsed_seconds": 300, "dependencies": ["library_a", "library_b"], "admission": "partial", "publish": true},
+        {"elapsed_seconds": 600, "dependencies": null, "publish": false},
+        {"elapsed_seconds": 900, "dependencies": ["library_a"], "publish": true},
+        {"elapsed_seconds": 1200, "dependencies": ["library_a"], "publish": false}
+      ]
+    },
+    {
+      "name": "retain publication on every collection with an equal resend interval",
+      "resend_seconds": 300,
+      "collections": [
+        {"elapsed_seconds": 0, "dependencies": [], "publish": true},
+        {"elapsed_seconds": 300, "dependencies": [], "publish": true},
+        {"elapsed_seconds": 600, "dependencies": [], "publish": true}
+      ]
+    },
+    {
+      "name": "zero uses the default resend interval",
+      "resend_seconds": 0,
+      "collections": [
+        {"elapsed_seconds": 0, "dependencies": ["library_a"], "publish": true},
+        {"elapsed_seconds": 300, "dependencies": ["library_a"], "publish": false},
+        {"elapsed_seconds": 1800, "dependencies": ["library_a"], "publish": true}
+      ]
+    }
+  ]
+}
